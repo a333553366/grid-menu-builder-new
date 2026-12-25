@@ -1,0 +1,1626 @@
+{% assign cfg = app.metafields.mega_craft.config_v1.value %}
+{% assign slot_choice = block.settings.menu_slot | default: 'auto' %}
+
+{% assign cur_market = localization.market.handle | default: '' | downcase | strip %}
+{% assign cur_locale = request.locale.iso_code | default: '' | downcase | strip %}
+{% assign cur_lang = cur_locale | split: '-' | first %}
+
+{% assign active_menu = nil %}
+{% if cfg != blank and cfg.menus != blank and cfg.menus.size > 0 %}
+  {% if slot_choice != 'auto' %}
+    {% assign slot_idx = slot_choice | plus: 0 | minus: 1 %}
+    {% assign active_menu = cfg.menus[slot_idx] %}
+  {% else %}
+    {% assign best_score = 0 %}
+    {% for m in cfg.menus %}
+      {% assign mk_raw = m.markets | default: '' | downcase | remove: ' ' %}
+      {% assign lc_raw = m.locales | default: '' | downcase | remove: ' ' %}
+      {% assign mk_hit = false %}
+      {% assign lc_hit = false %}
+
+      {% if mk_raw == blank %}
+        {% assign mk_hit = true %}
+      {% elsif cur_market != blank %}
+        {% assign mk_wrap = ',' | append: mk_raw | append: ',' %}
+        {% assign mk_tok = ',' | append: cur_market | append: ',' %}
+        {% if mk_wrap contains mk_tok %}{% assign mk_hit = true %}{% endif %}
+      {% endif %}
+
+      {% if lc_raw == blank %}
+        {% assign lc_hit = true %}
+      {% elsif cur_locale != blank %}
+        {% assign lc_wrap = ',' | append: lc_raw | append: ',' %}
+        {% assign lc_full = ',' | append: cur_locale | append: ',' %}
+        {% assign lc_base = ',' | append: cur_lang | append: ',' %}
+        {% if lc_wrap contains lc_full or lc_wrap contains lc_base %}{% assign lc_hit = true %}{% endif %}
+      {% endif %}
+
+      {% assign score = 0 %}
+      {% if mk_raw != blank and lc_raw != blank and mk_hit and lc_hit %}
+        {% assign score = 3 %}
+      {% elsif mk_raw != blank and lc_raw == blank and mk_hit %}
+        {% assign score = 2 %}
+      {% elsif mk_raw == blank and lc_raw != blank and lc_hit %}
+        {% assign score = 1 %}
+      {% endif %}
+
+      {% if score > best_score %}
+        {% assign best_score = score %}
+        {% assign active_menu = m %}
+      {% endif %}
+    {% endfor %}
+
+    {% if active_menu == nil %}
+      {% assign def_id = cfg.defaultMenuId | default: cfg.menus[0].id %}
+      {% for m in cfg.menus %}
+        {% if m.id == def_id %}
+          {% assign active_menu = m %}
+          {% break %}
+        {% endif %}
+      {% endfor %}
+    {% endif %}
+  {% endif %}
+
+  {% if active_menu == nil %}
+    {% assign active_menu = cfg.menus[0] %}
+  {% endif %}
+{% endif %}
+
+{% if active_menu != blank and active_menu.items != blank and active_menu.items.size > 0 %}
+  {% assign st = active_menu.style %}
+  {% assign bar_bg = st.barBg | default: '#000000' %}
+  {% assign bar_text = st.barText | default: '#ffffff' %}
+  {% assign panel_bg = st.panelBg | default: '#ffffff' %}
+  {% assign panel_text = st.panelText | default: '#0f172a' %}
+  {% assign muted_text = st.mutedText | default: '#64748b' %}
+  {% assign accent_bg = st.accentBg | default: '#0f172a' %}
+  {% assign accent_text = st.accentText | default: '#ffffff' %}
+  {% assign border_color = st.borderColor | default: '#e2e8f0' %}
+  {% assign font_size = st.fontSize | default: 14 %}
+  {% assign font_weight = st.fontWeight | default: 600 %}
+  {% assign font_key = st.fontFamily | default: 'inherit' %}
+  {% assign align_mode = st.align | default: 'center' %}
+  {% assign trigger_mode = st.trigger | default: 'hover' %}
+  {% assign anim_mode = st.animation | default: 'fade' %}
+  {% assign ind_style = st.indicatorStyle | default: 'underline' %}
+  {% assign shadow_mode = st.panelShadow | default: 'soft' %}
+  {% assign is_sticky = false %}
+  {% if st.sticky == true %}{% assign is_sticky = true %}{% endif %}
+  {% assign is_upper = false %}
+  {% if st.uppercase == true %}{% assign is_upper = true %}{% endif %}
+  {% assign show_top_border = false %}
+  {% if st.showTopBorder == true %}{% assign show_top_border = true %}{% endif %}
+  {% assign panel_z = st.panelZ | default: 35 %}
+
+  {% assign radius_px = 10 %}
+  {% if st.radius != nil and st.radius != '' %}{% assign radius_px = st.radius | plus: 0 %}{% endif %}
+
+  {% assign max_w = 1280 %}
+  {% if st.maxWidth != nil and st.maxWidth != '' %}{% assign max_w = st.maxWidth %}{% endif %}
+  {% assign max_w_num = max_w | plus: 0 %}
+  {% assign max_w_css = max_w_num | append: 'px' %}
+  {% if max_w_num == 0 %}{% assign max_w_css = 'none' %}{% endif %}
+
+  {% assign bar_h_num = 48 %}
+  {% if st.barHeight != nil and st.barHeight != '' %}{% assign bar_h_num = st.barHeight | plus: 0 %}{% endif %}
+  {% if bar_h_num < 36 or bar_h_num > 96 %}{% assign bar_h_num = 48 %}{% endif %}
+
+  {% assign item_gap_num = 24 %}
+  {% if st.itemGap != nil and st.itemGap != '' %}{% assign item_gap_num = st.itemGap | plus: 0 %}{% endif %}
+  {% if item_gap_num < 12 or item_gap_num > 80 %}{% assign item_gap_num = 24 %}{% endif %}
+
+  {% assign pad_x_num = 24 %}
+  {% if st.innerPadX != nil and st.innerPadX != '' %}{% assign pad_x_num = st.innerPadX | plus: 0 %}{% endif %}
+  {% if pad_x_num < 12 or pad_x_num > 64 %}{% assign pad_x_num = 24 %}{% endif %}
+
+  {% assign panel_gap_num = 0 %}
+  {% if st.panelGap != nil and st.panelGap != '' %}{% assign panel_gap_num = st.panelGap | plus: 0 %}{% endif %}
+  {% if panel_gap_num < 0 or panel_gap_num > 16 %}{% assign panel_gap_num = 0 %}{% endif %}
+
+  {% assign mob_bp = 900 %}
+  {% if st.mobileBreakpoint == 768 or st.mobileBreakpoint == '768' %}
+    {% assign mob_bp = 768 %}
+  {% elsif st.mobileBreakpoint == 1024 or st.mobileBreakpoint == '1024' %}
+    {% assign mob_bp = 1024 %}
+  {% endif %}
+
+  {% assign font_stack = 'inherit' %}
+  {% case font_key %}
+    {% when 'sans' %}{% assign font_stack = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" %}
+    {% when 'serif' %}{% assign font_stack = "Georgia, Cambria, 'Times New Roman', serif" %}
+    {% when 'mono' %}{% assign font_stack = "ui-monospace, SFMono-Regular, Menlo, monospace" %}
+  {% endcase %}
+
+  {% assign shadow_css = '0 18px 40px rgba(15, 23, 42, 0.14)' %}
+  {% case shadow_mode %}
+    {% when 'crisp' %}{% assign shadow_css = '0 4px 12px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.04)' %}
+    {% when 'none' %}{% assign shadow_css = 'none' %}
+  {% endcase %}
+
+  {% assign mobile_label = block.settings.mobile_button_label | default: 'Menu' %}
+
+  <style>
+    #mc-root-{{ block.id }},
+    #mc-root-{{ block.id }} * {
+      box-sizing: border-box;
+    }
+    #mc-root-{{ block.id }} {
+      display: block;
+      width: 100%;
+      max-width: none;
+      flex-shrink: 0;
+      background: var(--mc-bar-bg);
+      color: var(--mc-bar-text);
+      border-top: {% if show_top_border %}1px solid var(--mc-border){% else %}none{% endif %};
+      border-bottom: 1px solid var(--mc-border);
+      font-family: var(--mc-font);
+      font-size: var(--mc-fs);
+      line-height: 1.4;
+      {% if is_sticky %}
+        position: sticky;
+        top: 0;
+        z-index: var(--mc-z);
+      {% else %}
+        position: relative;
+        z-index: auto;
+      {% endif %}
+    }
+    #mc-root-{{ block.id }} .mc-inner {
+      max-width: var(--mc-maxw);
+      margin: 0 auto;
+      padding: 0 var(--mc-px);
+      position: relative;
+    }
+    #mc-root-{{ block.id }} .mc-desktop-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      min-height: var(--mc-bar-h);
+      justify-content: var(--mc-align);
+      gap: 0 var(--mc-gap);
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    #mc-root-{{ block.id }} .mc-item {
+      display: flex;
+      align-items: stretch;
+      position: static;
+      margin: 0;
+      padding: 0;
+    }
+    #mc-root-{{ block.id }} .mc-item-rel {
+      position: relative;
+    }
+    #mc-root-{{ block.id }} .mc-top-link,
+    #mc-root-{{ block.id }} .mc-top-trigger {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 4px;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--mc-bar-text);
+      font-family: inherit;
+      font-size: inherit;
+      font-weight: var(--mc-fw);
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      line-height: 1.2;
+      transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+    #mc-root-{{ block.id }}.mc-upper .mc-top-link,
+    #mc-root-{{ block.id }}.mc-upper .mc-top-trigger {
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Indicator variants */
+    #mc-root-{{ block.id }}.mc-ind-underline .mc-top-link:hover,
+    #mc-root-{{ block.id }}.mc-ind-underline .mc-top-trigger:hover,
+    #mc-root-{{ block.id }}.mc-ind-underline .mc-top-trigger[aria-expanded="true"] {
+      border-bottom-color: var(--mc-accent-bg);
+    }
+    #mc-root-{{ block.id }}.mc-ind-pill .mc-top-link,
+    #mc-root-{{ block.id }}.mc-ind-pill .mc-top-trigger {
+      align-self: center;
+      padding: 7px 13px;
+      border-radius: 999px;
+      border-bottom: none;
+    }
+    #mc-root-{{ block.id }}.mc-ind-pill .mc-top-link:hover,
+    #mc-root-{{ block.id }}.mc-ind-pill .mc-top-trigger:hover,
+    #mc-root-{{ block.id }}.mc-ind-pill .mc-top-trigger[aria-expanded="true"] {
+      background: rgba(128, 128, 128, 0.2);
+    }
+    #mc-root-{{ block.id }}.mc-ind-dot .mc-top-link,
+    #mc-root-{{ block.id }}.mc-ind-dot .mc-top-trigger {
+      align-self: center;
+      padding: 8px 4px 10px;
+      border-bottom: none;
+    }
+    #mc-root-{{ block.id }}.mc-ind-dot .mc-top-link::after,
+    #mc-root-{{ block.id }}.mc-ind-dot .mc-top-trigger::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: 2px;
+      width: 4px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--mc-accent-bg);
+      transform: translateX(-50%) scale(0);
+      transition: transform 0.16s ease;
+    }
+    #mc-root-{{ block.id }}.mc-ind-dot .mc-top-link:hover::after,
+    #mc-root-{{ block.id }}.mc-ind-dot .mc-top-trigger:hover::after,
+    #mc-root-{{ block.id }}.mc-ind-dot .mc-top-trigger[aria-expanded="true"]::after {
+      transform: translateX(-50%) scale(1);
+    }
+    #mc-root-{{ block.id }}.mc-ind-none .mc-top-link,
+    #mc-root-{{ block.id }}.mc-ind-none .mc-top-trigger {
+      border-bottom: none;
+    }
+    #mc-root-{{ block.id }}.mc-ind-none .mc-top-link:hover,
+    #mc-root-{{ block.id }}.mc-ind-none .mc-top-trigger:hover {
+      opacity: 0.72;
+    }
+
+    #mc-root-{{ block.id }} a:focus-visible,
+    #mc-root-{{ block.id }} button:focus-visible,
+    #mc-root-{{ block.id }} input:focus-visible,
+    #mc-root-{{ block.id }} textarea:focus-visible {
+      outline: 2px solid var(--mc-accent-bg);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+    #mc-root-{{ block.id }} .mc-caret {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+      opacity: 0.78;
+      transition: transform 0.18s ease;
+    }
+    #mc-root-{{ block.id }} .mc-top-trigger[aria-expanded="true"] .mc-caret {
+      transform: rotate(180deg);
+    }
+    #mc-root-{{ block.id }} .mc-ico {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      opacity: 0.85;
+    }
+    #mc-root-{{ block.id }} .mc-ico:empty {
+      display: none;
+    }
+    #mc-root-{{ block.id }} .mc-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--mc-accent-bg);
+      color: var(--mc-accent-text);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.35;
+      text-transform: uppercase;
+    }
+
+    /* Dropdown / Mega panel */
+    #mc-root-{{ block.id }} .mc-panel-wrap {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 100%;
+      padding-top: var(--mc-pgap);
+      z-index: var(--mc-z);
+    }
+    #mc-root-{{ block.id }} .mc-item-rel .mc-panel-wrap {
+      left: 0;
+      right: auto;
+      min-width: 240px;
+      max-width: 340px;
+    }
+    #mc-root-{{ block.id }} .mc-item-rel .mc-panel-wrap.mc-panel-flip {
+      left: auto;
+      right: 0;
+    }
+    #mc-root-{{ block.id }} .mc-panel-wrap[hidden] {
+      display: none !important;
+    }
+    #mc-root-{{ block.id }} .mc-panel {
+      background: var(--mc-panel-bg);
+      color: var(--mc-panel-text);
+      border: 1px solid var(--mc-border);
+      border-radius: var(--mc-radius);
+      padding: 20px;
+      box-shadow: var(--mc-shadow);
+    }
+    #mc-root-{{ block.id }}.mc-anim-fade .mc-panel-wrap:not([hidden]) .mc-panel {
+      animation: mcFade 0.18s ease both;
+    }
+    #mc-root-{{ block.id }}.mc-anim-slide .mc-panel-wrap:not([hidden]) .mc-panel {
+      animation: mcSlide 0.2s ease both;
+    }
+    @keyframes mcFade {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes mcSlide {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Mega grid */
+    #mc-root-{{ block.id }} .mc-mega-grid {
+      display: grid;
+      grid-template-columns: repeat(var(--mc-cols, 3), minmax(0, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+    #mc-root-{{ block.id }} .mc-block-title {
+      margin: 0 0 10px;
+      font-size: 0.78em;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--mc-muted);
+    }
+    #mc-root-{{ block.id }} .mc-link-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #mc-root-{{ block.id }} .mc-link-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--mc-panel-text);
+      text-decoration: none;
+      font-size: 0.94em;
+      font-weight: 500;
+    }
+    #mc-root-{{ block.id }} .mc-link-row:hover {
+      text-decoration: underline;
+    }
+    #mc-root-{{ block.id }} .mc-sub-list {
+      list-style: none;
+      margin: 5px 0 2px 10px;
+      padding-left: 11px;
+      border-left: 1px solid var(--mc-border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #mc-root-{{ block.id }} .mc-sub-list a {
+      color: var(--mc-muted);
+      text-decoration: none;
+      font-size: 0.88em;
+    }
+    #mc-root-{{ block.id }} .mc-sub-list a:hover {
+      color: var(--mc-panel-text);
+    }
+
+    /* Product card */
+    #mc-root-{{ block.id }} .mc-prod-card {
+      display: block;
+      text-decoration: none;
+      color: var(--mc-panel-text);
+      border: 1px solid var(--mc-border);
+      border-radius: var(--mc-radius);
+      overflow: hidden;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    #mc-root-{{ block.id }} .mc-prod-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+    }
+    #mc-root-{{ block.id }} .mc-prod-media {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      background: rgba(15, 23, 42, 0.05);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    #mc-root-{{ block.id }} .mc-prod-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    #mc-root-{{ block.id }} .mc-prod-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+    }
+    #mc-root-{{ block.id }} .mc-prod-info {
+      padding: 10px 12px;
+    }
+    #mc-root-{{ block.id }} .mc-prod-title {
+      font-weight: 700;
+      font-size: 0.94em;
+    }
+    #mc-root-{{ block.id }} .mc-prod-price {
+      font-size: 0.88em;
+      color: var(--mc-muted);
+      margin-top: 2px;
+    }
+    #mc-root-{{ block.id }} .mc-prod-cta {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 0.82em;
+      font-weight: 700;
+      text-decoration: underline;
+    }
+
+    /* Banner */
+    #mc-root-{{ block.id }} .mc-banner {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      min-height: 170px;
+      padding: 16px;
+      border-radius: var(--mc-radius);
+      overflow: hidden;
+      text-decoration: none;
+      border: 1px solid var(--mc-border);
+      background: linear-gradient(135deg, var(--mc-accent-bg) 0%, #1e293b 100%);
+      color: #ffffff;
+    }
+    #mc-root-{{ block.id }} .mc-banner-light {
+      background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+      color: #0f172a;
+    }
+    #mc-root-{{ block.id }} .mc-banner-has-img {
+      color: #ffffff;
+    }
+    #mc-root-{{ block.id }} .mc-banner-img,
+    #mc-root-{{ block.id }} .mc-banner-hover {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: opacity 0.25s ease, transform 0.35s ease;
+    }
+    #mc-root-{{ block.id }} .mc-banner-hover {
+      opacity: 0;
+    }
+    #mc-root-{{ block.id }} .mc-banner:hover .mc-banner-hover,
+    #mc-root-{{ block.id }} .mc-banner:focus-visible .mc-banner-hover {
+      opacity: 1;
+    }
+    #mc-root-{{ block.id }} .mc-banner:hover .mc-banner-img {
+      transform: scale(1.03);
+    }
+    #mc-root-{{ block.id }} .mc-banner-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.12));
+    }
+    #mc-root-{{ block.id }} .mc-banner-body {
+      position: relative;
+      z-index: 1;
+    }
+    #mc-root-{{ block.id }} .mc-banner-title {
+      font-weight: 700;
+      font-size: 1.05em;
+    }
+    #mc-root-{{ block.id }} .mc-banner-sub {
+      font-size: 0.86em;
+      opacity: 0.9;
+      margin-top: 3px;
+    }
+    #mc-root-{{ block.id }} .mc-banner-cta {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 0.8em;
+      font-weight: 700;
+    }
+    #mc-root-{{ block.id }} .mc-banner-light:not(.mc-banner-has-img) .mc-banner-cta {
+      background: #0f172a;
+      color: #ffffff;
+    }
+
+    /* Masonry */
+    #mc-root-{{ block.id }} .mc-masonry {
+      column-count: 2;
+      column-gap: 8px;
+    }
+    #mc-root-{{ block.id }} .mc-masonry-tile {
+      display: flex;
+      align-items: flex-end;
+      break-inside: avoid;
+      margin-bottom: 8px;
+      position: relative;
+      border-radius: 8px;
+      overflow: hidden;
+      min-height: 74px;
+      background: rgba(15, 23, 42, 0.08);
+      text-decoration: none;
+      color: var(--mc-panel-text);
+    }
+    #mc-root-{{ block.id }} .mc-masonry-tile:nth-child(even) {
+      min-height: 98px;
+    }
+    #mc-root-{{ block.id }} .mc-masonry-tile img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    #mc-root-{{ block.id }} .mc-masonry-tile.has-img {
+      color: #ffffff;
+    }
+    #mc-root-{{ block.id }} .mc-masonry-tile.has-img::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.65), transparent 60%);
+    }
+    #mc-root-{{ block.id }} .mc-masonry-cap {
+      position: relative;
+      z-index: 1;
+      display: block;
+      padding: 6px 8px;
+      font-size: 0.82em;
+      font-weight: 600;
+    }
+
+    /* Search & Contact */
+    #mc-root-{{ block.id }} .mc-form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #mc-root-{{ block.id }} .mc-search-row {
+      display: flex;
+      gap: 6px;
+    }
+    #mc-root-{{ block.id }} .mc-input,
+    #mc-root-{{ block.id }} .mc-textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--mc-border);
+      border-radius: 6px;
+      background: var(--mc-panel-bg);
+      color: var(--mc-panel-text);
+      font-family: inherit;
+      font-size: 0.9em;
+    }
+    #mc-root-{{ block.id }} .mc-btn {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 6px;
+      background: var(--mc-accent-bg);
+      color: var(--mc-accent-text);
+      font-family: inherit;
+      font-size: 0.86em;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    #mc-root-{{ block.id }} .mc-note {
+      margin: 0;
+      font-size: 0.84em;
+      color: var(--mc-muted);
+    }
+    #mc-root-{{ block.id }} .mc-status-ok {
+      padding: 7px 10px;
+      border-radius: 6px;
+      background: #ecfdf5;
+      color: #065f46;
+      font-size: 0.85em;
+    }
+    #mc-root-{{ block.id }} .mc-status-err {
+      padding: 7px 10px;
+      border-radius: 6px;
+      background: #fef2f2;
+      color: #991b1b;
+      font-size: 0.85em;
+    }
+
+    /* Tabbed layout */
+    #mc-root-{{ block.id }} .mc-tabbed {
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 20px;
+    }
+    #mc-root-{{ block.id }} .mc-tab-list {
+      border-right: 1px solid var(--mc-border);
+      padding-right: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #mc-root-{{ block.id }} .mc-tab-btn {
+      width: 100%;
+      text-align: left;
+      padding: 9px 12px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--mc-panel-text);
+      font-family: inherit;
+      font-size: 0.94em;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    #mc-root-{{ block.id }} .mc-tab-btn[aria-selected="true"] {
+      background: var(--mc-accent-bg);
+      color: var(--mc-accent-text);
+      font-weight: 700;
+    }
+    #mc-root-{{ block.id }} .mc-tab-pane[hidden] {
+      display: none !important;
+    }
+    #mc-root-{{ block.id }} .mc-tab-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    /* Tree layout */
+    #mc-root-{{ block.id }} .mc-tree-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    #mc-root-{{ block.id }} .mc-tree-group {
+      border: 1px solid var(--mc-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    #mc-root-{{ block.id }} .mc-tree-toggle {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 2px 0;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--mc-panel-text);
+      font-family: inherit;
+      font-size: 0.92em;
+      font-weight: 700;
+    }
+    #mc-root-{{ block.id }} .mc-tree-links[hidden] {
+      display: none !important;
+    }
+    #mc-root-{{ block.id }} .mc-tree-links {
+      list-style: none;
+      margin: 8px 0 0;
+      padding: 8px 0 0 8px;
+      border-top: 1px solid var(--mc-border);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    #mc-root-{{ block.id }} .mc-tree-links a {
+      color: var(--mc-muted);
+      text-decoration: none;
+      font-size: 0.88em;
+    }
+    #mc-root-{{ block.id }} .mc-tree-links a:hover {
+      color: var(--mc-panel-text);
+    }
+
+    /* Mobile bar & drawer */
+    #mc-root-{{ block.id }} .mc-mobile-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+    }
+    #mc-root-{{ block.id }} .mc-mob-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--mc-border);
+      background: transparent;
+      color: var(--mc-bar-text);
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 0.94em;
+      cursor: pointer;
+    }
+    #mc-root-{{ block.id }} .mc-drawer-root[hidden] {
+      display: none !important;
+    }
+    #mc-root-{{ block.id }} .mc-drawer-root {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      display: flex;
+    }
+    #mc-root-{{ block.id }} .mc-drawer-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.48);
+    }
+    #mc-root-{{ block.id }} .mc-drawer {
+      position: relative;
+      width: min(360px, 88vw);
+      height: 100%;
+      background: var(--mc-panel-bg);
+      color: var(--mc-panel-text);
+      display: flex;
+      flex-direction: column;
+      box-shadow: 4px 0 28px rgba(0, 0, 0, 0.22);
+    }
+    #mc-root-{{ block.id }} .mc-drawer-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--mc-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    #mc-root-{{ block.id }} .mc-drawer-close {
+      background: transparent;
+      border: none;
+      color: var(--mc-panel-text);
+      font-size: 24px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+    #mc-root-{{ block.id }} .mc-drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 16px 28px;
+    }
+    #mc-root-{{ block.id }} .mc-mob-item {
+      border-bottom: 1px solid var(--mc-border);
+    }
+    #mc-root-{{ block.id }} .mc-mob-trigger {
+      width: 100%;
+      padding: 12px 0;
+      background: transparent;
+      border: none;
+      color: var(--mc-panel-text);
+      font-family: inherit;
+      font-size: 1em;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    #mc-root-{{ block.id }} .mc-mob-sub[hidden] {
+      display: none !important;
+    }
+    #mc-root-{{ block.id }} .mc-mob-sub {
+      padding: 0 0 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    #mc-root-{{ block.id }} .mc-mob-masonry {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    @media (max-width: {{ mob_bp }}px) {
+      #mc-root-{{ block.id }} .mc-desktop-bar {
+        display: none;
+      }
+      #mc-root-{{ block.id }} .mc-mobile-bar {
+        display: flex;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #mc-root-{{ block.id }} .mc-panel,
+      #mc-root-{{ block.id }} .mc-caret,
+      #mc-root-{{ block.id }} .mc-banner-img,
+      #mc-root-{{ block.id }} .mc-banner-hover,
+      #mc-root-{{ block.id }} .mc-prod-card,
+      #mc-root-{{ block.id }} .mc-top-link,
+      #mc-root-{{ block.id }} .mc-top-trigger {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+
+  <nav
+    id="mc-root-{{ block.id }}"
+    class="mc-root mc-anim-{{ anim_mode }} mc-ind-{{ ind_style }} {% if is_upper %}mc-upper{% endif %}"
+    aria-label="{{ active_menu.name | default: 'Main menu' | escape }}"
+    data-trigger="{{ trigger_mode }}"
+    style="--mc-bar-bg: {{ bar_bg | escape }}; --mc-bar-text: {{ bar_text | escape }}; --mc-panel-bg: {{ panel_bg | escape }}; --mc-panel-text: {{ panel_text | escape }}; --mc-muted: {{ muted_text | escape }}; --mc-accent-bg: {{ accent_bg | escape }}; --mc-accent-text: {{ accent_text | escape }}; --mc-border: {{ border_color | escape }}; --mc-font: {{ font_stack }}; --mc-fs: {{ font_size }}px; --mc-fw: {{ font_weight }}; --mc-align: {{ align_mode }}; --mc-z: {{ panel_z }}; --mc-radius: {{ radius_px }}px; --mc-maxw: {{ max_w_css }}; --mc-bar-h: {{ bar_h_num }}px; --mc-gap: {{ item_gap_num }}px; --mc-px: {{ pad_x_num }}px; --mc-pgap: {{ panel_gap_num }}px; --mc-shadow: {{ shadow_css }};"
+  >
+    <div class="mc-inner">
+      <!-- Desktop Menu -->
+      <ul class="mc-desktop-bar">
+        {% for item in active_menu.items %}
+          {% if item.enabled == false %}{% continue %}{% endif %}
+          {% assign item_idx = forloop.index %}
+          {% assign panel_id = 'mc-panel-' | append: block.id | append: '-' | append: item_idx %}
+          {% assign is_compact = false %}
+          {% if item.type == 'dropdown' or item.type == 'tree' %}{% assign is_compact = true %}{% endif %}
+
+          {% capture item_svg %}
+            {% case item.icon %}
+              {% when 'grid' %}<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+              {% when 'sparkle' %}<path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>
+              {% when 'tag' %}<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/>
+              {% when 'bag' %}<path d="M6 8h12l1 12H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>
+              {% when 'truck' %}<rect x="1" y="5" width="14" height="11" rx="1"/><path d="M15 9h4l3 3v4h-7V9z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>
+              {% when 'shield' %}<path d="M12 2l8 4v6c0 5-3.4 9.4-8 10-4.6-.6-8-5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/>
+              {% when 'star' %}<polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/>
+              {% when 'heart' %}<path d="M20.4 5.6a5 5 0 0 0-7.1 0L12 6.9l-1.3-1.3a5 5 0 1 0-7.1 7.1L12 21l8.4-8.3a5 5 0 0 0 0-7.1z"/>
+              {% when 'gift' %}<rect x="3" y="8" width="18" height="4" rx="1"/><rect x="5" y="12" width="14" height="9" rx="1"/><path d="M12 8v13M12 8H9a2.5 2.5 0 1 1 0-5c2 0 3 5 3 5zM12 8h3a2.5 2.5 0 1 0 0-5c-2 0-3 5-3 5z"/>
+              {% when 'compass' %}<circle cx="12" cy="12" r="9"/><polygon points="16 8 14 14 8 16 10 10 16 8"/>
+              {% when 'search' %}<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>
+              {% when 'mail' %}<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>
+            {% endcase %}
+          {% endcapture %}
+
+          <li class="mc-item {% if is_compact %}mc-item-rel{% endif %}" data-mc-item>
+            {% if item.type == 'link' %}
+              <a
+                class="mc-top-link"
+                href="{{ item.url | default: '/collections/all' | escape }}"
+                {% if item.openInNewTab %}target="_blank" rel="noopener noreferrer"{% endif %}
+              >
+                {% if item.icon != blank %}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ item_svg }}</svg>{% endif %}
+                <span>{{ item.label | escape }}</span>
+                {% if item.badge != blank %}<span class="mc-badge">{{ item.badge | escape }}</span>{% endif %}
+              </a>
+            {% else %}
+              <button
+                type="button"
+                class="mc-top-trigger"
+                aria-expanded="false"
+                aria-controls="{{ panel_id }}"
+                data-mc-trigger
+              >
+                {% if item.icon != blank %}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ item_svg }}</svg>{% endif %}
+                <span>{{ item.label | escape }}</span>
+                {% if item.badge != blank %}<span class="mc-badge">{{ item.badge | escape }}</span>{% endif %}
+                <svg class="mc-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
+
+              <div id="{{ panel_id }}" class="mc-panel-wrap" data-mc-panel hidden>
+                <div class="mc-panel">
+                  {% case item.type %}
+                    {% when 'dropdown' %}
+                      <ul class="mc-link-list">
+                        {% for l in item.links %}
+                          <li>
+                            <a class="mc-link-row" href="{{ l.url | default: '/collections/all' | escape }}">
+                              {% if l.icon != blank %}<span class="mc-ico" data-mc-icon="{{ l.icon | escape }}" aria-hidden="true"></span>{% endif %}
+                              <span>{{ l.label | escape }}</span>
+                              {% if l.badge != blank %}<span class="mc-badge">{{ l.badge | escape }}</span>{% endif %}
+                            </a>
+                            {% if l.children != blank and l.children.size > 0 %}
+                              <ul class="mc-sub-list">
+                                {% for c in l.children %}
+                                  <li><a href="{{ c.url | default: '/collections/all' | escape }}">{{ c.label | escape }}</a></li>
+                                {% endfor %}
+                              </ul>
+                            {% endif %}
+                          </li>
+                        {% endfor %}
+                      </ul>
+
+                    {% when 'mega' %}
+                      <div class="mc-mega-grid" style="--mc-cols: {{ item.columns | default: 3 }};">
+                        {% for b in item.blocks %}
+                          {% assign b_idx = forloop.index %}
+                          <div>
+                            {% if b.title != blank %}<div class="mc-block-title">{{ b.title | escape }}</div>{% endif %}
+                            {% case b.type %}
+                              {% when 'links' %}
+                                <ul class="mc-link-list">
+                                  {% for l in b.links %}
+                                    <li>
+                                      <a class="mc-link-row" href="{{ l.url | default: '/collections/all' | escape }}">
+                                        {% if l.icon != blank %}<span class="mc-ico" data-mc-icon="{{ l.icon | escape }}" aria-hidden="true"></span>{% endif %}
+                                        <span>{{ l.label | escape }}</span>
+                                        {% if l.badge != blank %}<span class="mc-badge">{{ l.badge | escape }}</span>{% endif %}
+                                      </a>
+                                    </li>
+                                  {% endfor %}
+                                </ul>
+
+                              {% when 'product' %}
+                                <a class="mc-prod-card" href="{{ b.url | default: '/collections/all' | escape }}">
+                                  <div class="mc-prod-media">
+                                    {% if b.imageUrl != blank %}
+                                      <img src="{{ b.imageUrl | escape }}" alt="{{ b.productTitle | escape }}" loading="lazy" decoding="async">
+                                    {% else %}
+                                      <span class="mc-note">{{ b.productTitle | escape }}</span>
+                                    {% endif %}
+                                    {% if b.badge != blank %}<span class="mc-badge mc-prod-badge">{{ b.badge | escape }}</span>{% endif %}
+                                  </div>
+                                  <div class="mc-prod-info">
+                                    <div class="mc-prod-title">{{ b.productTitle | escape }}</div>
+                                    {% if b.price != blank %}<div class="mc-prod-price">{{ b.price | escape }}</div>{% endif %}
+                                    {% if b.cta != blank %}<span class="mc-prod-cta">{{ b.cta | escape }} &rarr;</span>{% endif %}
+                                  </div>
+                                </a>
+
+                              {% when 'banner' %}
+                                <a class="mc-banner {% if b.tone == 'light' %}mc-banner-light{% endif %} {% if b.imageUrl != blank %}mc-banner-has-img{% endif %}" href="{{ b.url | default: '/collections/all' | escape }}">
+                                  {% if b.imageUrl != blank %}
+                                    <img class="mc-banner-img" src="{{ b.imageUrl | escape }}" alt="{{ b.title | escape }}" loading="lazy" decoding="async">
+                                    {% if b.hoverImageUrl != blank %}
+                                      <img class="mc-banner-hover" src="{{ b.hoverImageUrl | escape }}" alt="" loading="lazy" decoding="async" aria-hidden="true">
+                                    {% endif %}
+                                    <span class="mc-banner-scrim" aria-hidden="true"></span>
+                                  {% endif %}
+                                  <div class="mc-banner-body">
+                                    {% if b.title != blank %}<div class="mc-banner-title">{{ b.title | escape }}</div>{% endif %}
+                                    {% if b.subtitle != blank %}<div class="mc-banner-sub">{{ b.subtitle | escape }}</div>{% endif %}
+                                    {% if b.cta != blank %}<span class="mc-banner-cta">{{ b.cta | escape }}</span>{% endif %}
+                                  </div>
+                                </a>
+
+                              {% when 'masonry' %}
+                                <div class="mc-masonry">
+                                  {% for m in b.items %}
+                                    <a class="mc-masonry-tile {% if m.imageUrl != blank %}has-img{% endif %}" href="{{ m.url | default: '/collections/all' | escape }}">
+                                      {% if m.imageUrl != blank %}
+                                        <img src="{{ m.imageUrl | escape }}" alt="{{ m.caption | escape }}" loading="lazy" decoding="async">
+                                      {% endif %}
+                                      {% if m.caption != blank %}<span class="mc-masonry-cap">{{ m.caption | escape }}</span>{% endif %}
+                                    </a>
+                                  {% endfor %}
+                                </div>
+
+                              {% when 'search' %}
+                                <form class="mc-form" action="{{ routes.search_url }}" method="get" role="search">
+                                  <div class="mc-search-row">
+                                    <input
+                                      class="mc-input"
+                                      type="search"
+                                      name="q"
+                                      id="mc-q-d-{{ block.id }}-{{ item_idx }}-{{ b_idx }}"
+                                      placeholder="{{ b.placeholder | default: 'Search products...' | escape }}"
+                                      aria-label="{{ b.placeholder | default: 'Search products' | escape }}"
+                                    >
+                                    <button class="mc-btn" type="submit">Go</button>
+                                  </div>
+                                </form>
+
+                              {% when 'contact' %}
+                                {% assign d_form_id = 'mc-ct-d-' | append: block.id | append: '-' | append: item_idx | append: '-' | append: b_idx %}
+                                {% form 'contact', id: d_form_id, class: 'mc-form' %}
+                                  {% if form.posted_successfully? %}
+                                    <div class="mc-status-ok" data-mc-has-status="1">Thanks! Your message has been sent.</div>
+                                  {% elsif form.errors %}
+                                    <div class="mc-status-err" data-mc-has-status="1">{{ form.errors | default_errors }}</div>
+                                  {% endif %}
+                                  {% if b.note != blank %}<p class="mc-note">{{ b.note | escape }}</p>{% endif %}
+                                  <input class="mc-input" type="email" name="contact[email]" required placeholder="Your email" aria-label="Your email">
+                                  <textarea class="mc-textarea" name="contact[body]" rows="2" required placeholder="How can we help?" aria-label="Message"></textarea>
+                                  <button class="mc-btn" type="submit">{{ b.submitLabel | default: 'Send message' | escape }}</button>
+                                {% endform %}
+                            {% endcase %}
+                          </div>
+                        {% endfor %}
+                      </div>
+
+                    {% when 'tabbed' %}
+                      <div class="mc-tabbed" data-mc-tabbed>
+                        <div class="mc-tab-list" role="tablist">
+                          {% for t in item.tabs %}
+                            <button
+                              type="button"
+                              role="tab"
+                              class="mc-tab-btn"
+                              aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"
+                              data-mc-tab="{{ forloop.index0 }}"
+                            >
+                              <span>{{ t.label | escape }}</span>
+                              <span aria-hidden="true">&rsaquo;</span>
+                            </button>
+                          {% endfor %}
+                        </div>
+                        <div>
+                          {% for t in item.tabs %}
+                            <div class="mc-tab-pane" data-mc-pane="{{ forloop.index0 }}" {% unless forloop.first %}hidden{% endunless %}>
+                              <div class="mc-tab-grid">
+                                <ul class="mc-link-list">
+                                  {% for l in t.links %}
+                                    <li>
+                                      <a class="mc-link-row" href="{{ l.url | default: '/collections/all' | escape }}">
+                                        {% if l.icon != blank %}<span class="mc-ico" data-mc-icon="{{ l.icon | escape }}" aria-hidden="true"></span>{% endif %}
+                                        <span>{{ l.label | escape }}</span>
+                                        {% if l.badge != blank %}<span class="mc-badge">{{ l.badge | escape }}</span>{% endif %}
+                                      </a>
+                                    </li>
+                                  {% endfor %}
+                                </ul>
+                                <a class="mc-banner {% if t.bannerImage != blank %}mc-banner-has-img{% endif %}" href="{{ t.bannerUrl | default: '/collections/all' | escape }}">
+                                  {% if t.bannerImage != blank %}
+                                    <img class="mc-banner-img" src="{{ t.bannerImage | escape }}" alt="{{ t.bannerTitle | escape }}" loading="lazy" decoding="async">
+                                    {% if t.bannerHover != blank %}
+                                      <img class="mc-banner-hover" src="{{ t.bannerHover | escape }}" alt="" loading="lazy" decoding="async" aria-hidden="true">
+                                    {% endif %}
+                                    <span class="mc-banner-scrim" aria-hidden="true"></span>
+                                  {% endif %}
+                                  <div class="mc-banner-body">
+                                    <div class="mc-banner-title">{{ t.bannerTitle | default: t.label | escape }}</div>
+                                    {% if t.bannerSubtitle != blank %}<div class="mc-banner-sub">{{ t.bannerSubtitle | escape }}</div>{% endif %}
+                                    {% if t.bannerCta != blank %}<span class="mc-banner-cta">{{ t.bannerCta | escape }}</span>{% endif %}
+                                  </div>
+                                </a>
+                              </div>
+                            </div>
+                          {% endfor %}
+                        </div>
+                      </div>
+
+                    {% when 'tree' %}
+                      <div class="mc-tree-list">
+                        {% for g in item.groups %}
+                          <div class="mc-tree-group">
+                            <button type="button" class="mc-tree-toggle" aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}" data-mc-tree-btn>
+                              <span>{{ g.label | escape }}</span>
+                              <span data-mc-tree-sign>{% if forloop.first %}−{% else %}+{% endif %}</span>
+                            </button>
+                            <ul class="mc-tree-links" data-mc-tree-list {% unless forloop.first %}hidden{% endunless %}>
+                              {% for l in g.links %}
+                                <li><a href="{{ l.url | default: '/collections/all' | escape }}">{{ l.label | escape }}</a></li>
+                              {% endfor %}
+                            </ul>
+                          </div>
+                        {% endfor %}
+                      </div>
+                  {% endcase %}
+                </div>
+              </div>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+
+      <!-- Mobile Bar -->
+      <div class="mc-mobile-bar">
+        <button type="button" class="mc-mob-btn" data-mc-open-drawer aria-expanded="false" aria-controls="mc-drawer-{{ block.id }}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <span>{{ mobile_label | escape }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Slide-Out Drawer -->
+    <div id="mc-drawer-{{ block.id }}" class="mc-drawer-root" data-mc-drawer-root hidden>
+      <div class="mc-drawer-backdrop" data-mc-close-drawer></div>
+      <div class="mc-drawer" role="dialog" aria-modal="true" aria-label="{{ mobile_label | escape }}">
+        <div class="mc-drawer-head">
+          <strong>{{ mobile_label | escape }}</strong>
+          <button type="button" class="mc-drawer-close" aria-label="Close menu" data-mc-close-drawer>&times;</button>
+        </div>
+        <div class="mc-drawer-body">
+          {% for item in active_menu.items %}
+            {% if item.enabled == false %}{% continue %}{% endif %}
+            {% assign m_idx = forloop.index %}
+            <div class="mc-mob-item" data-mc-mob-item>
+              {% if item.type == 'link' %}
+                <a
+                  class="mc-mob-trigger"
+                  href="{{ item.url | default: '/collections/all' | escape }}"
+                  {% if item.openInNewTab %}target="_blank" rel="noopener noreferrer"{% endif %}
+                >
+                  <span>{{ item.label | escape }}{% if item.badge != blank %} <span class="mc-badge">{{ item.badge | escape }}</span>{% endif %}</span>
+                </a>
+              {% else %}
+                <button type="button" class="mc-mob-trigger" aria-expanded="false" data-mc-mob-toggle>
+                  <span>{{ item.label | escape }}{% if item.badge != blank %} <span class="mc-badge">{{ item.badge | escape }}</span>{% endif %}</span>
+                  <span data-mc-mob-sign>+</span>
+                </button>
+                <div class="mc-mob-sub" data-mc-mob-sub hidden>
+                  {% case item.type %}
+                    {% when 'dropdown' %}
+                      <ul class="mc-link-list">
+                        {% for l in item.links %}
+                          <li>
+                            <a class="mc-link-row" href="{{ l.url | default: '/collections/all' | escape }}">
+                              {% if l.icon != blank %}<span class="mc-ico" data-mc-icon="{{ l.icon | escape }}" aria-hidden="true"></span>{% endif %}
+                              <span>{{ l.label | escape }}</span>
+                              {% if l.badge != blank %}<span class="mc-badge">{{ l.badge | escape }}</span>{% endif %}
+                            </a>
+                            {% if l.children != blank and l.children.size > 0 %}
+                              <ul class="mc-sub-list">
+                                {% for c in l.children %}
+                                  <li><a href="{{ c.url | default: '/collections/all' | escape }}">{{ c.label | escape }}</a></li>
+                                {% endfor %}
+                              </ul>
+                            {% endif %}
+                          </li>
+                        {% endfor %}
+                      </ul>
+
+                    {% when 'mega' %}
+                      {% for b in item.blocks %}
+                        {% assign mb_idx = forloop.index %}
+                        <div>
+                          {% if b.title != blank %}<div class="mc-block-title">{{ b.title | escape }}</div>{% endif %}
+                          {% case b.type %}
+                            {% when 'links' %}
+                              <ul class="mc-link-list">
+                                {% for l in b.links %}
+                                  <li>
+                                    <a class="mc-link-row" href="{{ l.url | default: '/collections/all' | escape }}">
+                                      {% if l.icon != blank %}<span class="mc-ico" data-mc-icon="{{ l.icon | escape }}" aria-hidden="true"></span>{% endif %}
+                                      <span>{{ l.label | escape }}</span>
+                                      {% if l.badge != blank %}<span class="mc-badge">{{ l.badge | escape }}</span>{% endif %}
+                                    </a>
+                                  </li>
+                                {% endfor %}
+                              </ul>
+
+                            {% when 'product' %}
+                              <a class="mc-prod-card" href="{{ b.url | default: '/collections/all' | escape }}">
+                                <div class="mc-prod-media">
+                                  {% if b.imageUrl != blank %}
+                                    <img src="{{ b.imageUrl | escape }}" alt="{{ b.productTitle | escape }}" loading="lazy" decoding="async">
+                                  {% else %}
+                                    <span class="mc-note">{{ b.productTitle | escape }}</span>
+                                  {% endif %}
+                                  {% if b.badge != blank %}<span class="mc-badge mc-prod-badge">{{ b.badge | escape }}</span>{% endif %}
+                                </div>
+                                <div class="mc-prod-info">
+                                  <div class="mc-prod-title">{{ b.productTitle | escape }}</div>
+                                  {% if b.price != blank %}<div class="mc-prod-price">{{ b.price | escape }}</div>{% endif %}
+                                  {% if b.cta != blank %}<span class="mc-prod-cta">{{ b.cta | escape }} &rarr;</span>{% endif %}
+                                </div>
+                              </a>
+
+                            {% when 'banner' %}
+                              <a class="mc-banner {% if b.tone == 'light' %}mc-banner-light{% endif %} {% if b.imageUrl != blank %}mc-banner-has-img{% endif %}" style="min-height:118px;" href="{{ b.url | default: '/collections/all' | escape }}">
+                                {% if b.imageUrl != blank %}
+                                  <img class="mc-banner-img" src="{{ b.imageUrl | escape }}" alt="{{ b.title | escape }}" loading="lazy" decoding="async">
+                                  <span class="mc-banner-scrim" aria-hidden="true"></span>
+                                {% endif %}
+                                <div class="mc-banner-body">
+                                  {% if b.title != blank %}<div class="mc-banner-title">{{ b.title | escape }}</div>{% endif %}
+                                  {% if b.subtitle != blank %}<div class="mc-banner-sub">{{ b.subtitle | escape }}</div>{% endif %}
+                                  {% if b.cta != blank %}<span class="mc-banner-cta">{{ b.cta | escape }}</span>{% endif %}
+                                </div>
+                              </a>
+
+                            {% when 'masonry' %}
+                              <div class="mc-mob-masonry">
+                                {% for mm in b.items %}
+                                  <a class="mc-masonry-tile {% if mm.imageUrl != blank %}has-img{% endif %}" style="margin-bottom:0;min-height:68px;" href="{{ mm.url | default: '/collections/all' | escape }}">
+                                    {% if mm.imageUrl != blank %}
+                                      <img src="{{ mm.imageUrl | escape }}" alt="{{ mm.caption | escape }}" loading="lazy" decoding="async">
+                                    {% endif %}
+                                    {% if mm.caption != blank %}<span class="mc-masonry-cap">{{ mm.caption | escape }}</span>{% endif %}
+                                  </a>
+                                {% endfor %}
+                              </div>
+
+                            {% when 'search' %}
+                              <form class="mc-form" action="{{ routes.search_url }}" method="get" role="search">
+                                <div class="mc-search-row">
+                                  <input
+                                    class="mc-input"
+                                    type="search"
+                                    name="q"
+                                    id="mc-q-m-{{ block.id }}-{{ m_idx }}-{{ mb_idx }}"
+                                    placeholder="{{ b.placeholder | default: 'Search...' | escape }}"
+                                    aria-label="{{ b.placeholder | default: 'Search products' | escape }}"
+                                  >
+                                  <button class="mc-btn" type="submit">Go</button>
+                                </div>
+                              </form>
+
+                            {% when 'contact' %}
+                              {% assign m_form_id = 'mc-ct-m-' | append: block.id | append: '-' | append: m_idx | append: '-' | append: mb_idx %}
+                              {% form 'contact', id: m_form_id, class: 'mc-form' %}
+                                {% if form.posted_successfully? %}
+                                  <div class="mc-status-ok" data-mc-mob-status="1">Thanks! Your message has been sent.</div>
+                                {% elsif form.errors %}
+                                  <div class="mc-status-err" data-mc-mob-status="1">{{ form.errors | default_errors }}</div>
+                                {% endif %}
+                                {% if b.note != blank %}<p class="mc-note">{{ b.note | escape }}</p>{% endif %}
+                                <input class="mc-input" type="email" name="contact[email]" required placeholder="Your email" aria-label="Your email">
+                                <textarea class="mc-textarea" name="contact[body]" rows="2" required placeholder="How can we help?" aria-label="Message"></textarea>
+                                <button class="mc-btn" type="submit">{{ b.submitLabel | default: 'Send message' | escape }}</button>
+                              {% endform %}
+                          {% endcase %}
+                        </div>
+                      {% endfor %}
+
+                    {% when 'tabbed' %}
+                      {% for t in item.tabs %}
+                        <div>
+                          <div class="mc-block-title">{{ t.label | escape }}</div>
+                          <ul class="mc-link-list">
+                            {% for l in t.links %}
+                              <li>
+                                <a class="mc-link-row" href="{{ l.url | default: '/collections/all' | escape }}">
+                                  {% if l.icon != blank %}<span class="mc-ico" data-mc-icon="{{ l.icon | escape }}" aria-hidden="true"></span>{% endif %}
+                                  <span>{{ l.label | escape }}</span>
+                                  {% if l.badge != blank %}<span class="mc-badge">{{ l.badge | escape }}</span>{% endif %}
+                                </a>
+                              </li>
+                            {% endfor %}
+                          </ul>
+                          {% if t.bannerTitle != blank %}
+                            <a class="mc-banner {% if t.bannerImage != blank %}mc-banner-has-img{% endif %}" style="min-height:92px;margin-top:8px;" href="{{ t.bannerUrl | default: '/collections/all' | escape }}">
+                              {% if t.bannerImage != blank %}
+                                <img class="mc-banner-img" src="{{ t.bannerImage | escape }}" alt="{{ t.bannerTitle | escape }}" loading="lazy" decoding="async">
+                                <span class="mc-banner-scrim" aria-hidden="true"></span>
+                              {% endif %}
+                              <div class="mc-banner-body">
+                                <div class="mc-banner-title">{{ t.bannerTitle | escape }}</div>
+                                {% if t.bannerCta != blank %}<span class="mc-banner-cta">{{ t.bannerCta | escape }}</span>{% endif %}
+                              </div>
+                            </a>
+                          {% endif %}
+                        </div>
+                      {% endfor %}
+
+                    {% when 'tree' %}
+                      {% for g in item.groups %}
+                        <div>
+                          <div class="mc-block-title">{{ g.label | escape }}</div>
+                          <ul class="mc-link-list">
+                            {% for l in g.links %}
+                              <li><a class="mc-link-row" href="{{ l.url | default: '/collections/all' | escape }}">{{ l.label | escape }}</a></li>
+                            {% endfor %}
+                          </ul>
+                        </div>
+                      {% endfor %}
+                  {% endcase %}
+                </div>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <script>
+    (function() {
+      var ICON_PATHS = {
+        grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+        sparkle: '<path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>',
+        tag: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
+        bag: '<path d="M6 8h12l1 12H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+        truck: '<rect x="1" y="5" width="14" height="11" rx="1"/><path d="M15 9h4l3 3v4h-7V9z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
+        shield: '<path d="M12 2l8 4v6c0 5-3.4 9.4-8 10-4.6-.6-8-5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/>',
+        star: '<polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/>',
+        heart: '<path d="M20.4 5.6a5 5 0 0 0-7.1 0L12 6.9l-1.3-1.3a5 5 0 1 0-7.1 7.1L12 21l8.4-8.3a5 5 0 0 0 0-7.1z"/>',
+        gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><rect x="5" y="12" width="14" height="9" rx="1"/><path d="M12 8v13M12 8H9a2.5 2.5 0 1 1 0-5c2 0 3 5 3 5zM12 8h3a2.5 2.5 0 1 0 0-5c-2 0-3 5-3 5z"/>',
+        compass: '<circle cx="12" cy="12" r="9"/><polygon points="16 8 14 14 8 16 10 10 16 8"/>',
+        search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+        mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'
+      };
+
+      function hydrateIcons(root) {
+        root.querySelectorAll('[data-mc-icon]').forEach(function(el) {
+          var key = el.getAttribute('data-mc-icon');
+          if (!key || !ICON_PATHS[key]) return;
+          el.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">' + ICON_PATHS[key] + '</svg>';
+        });
+      }
+
+      function initMegaCraft(root) {
+        if (!root || root.dataset.mcInit === '1') return;
+        root.dataset.mcInit = '1';
+
+        hydrateIcons(root);
+
+        var prevBodyOverflow = '';
+        var drawerLocked = false;
+
+        function lockScroll(lock) {
+          if (lock && !drawerLocked) {
+            prevBodyOverflow = document.body.style.overflow;
+            document.body.style.overflow = 'hidden';
+            drawerLocked = true;
+          } else if (!lock && drawerLocked) {
+            document.body.style.overflow = prevBodyOverflow;
+            drawerLocked = false;
+          }
+        }
+
+        function syncFullWidth() {
+          if (!root.isConnected) return;
+          root.style.width = '';
+          root.style.marginLeft = '';
+          root.style.marginRight = '';
+
+          var docW = document.documentElement.clientWidth;
+          if (!docW) return;
+
+          var rect = root.getBoundingClientRect();
+          if (Math.abs(rect.width - docW) <= 2 && Math.abs(rect.left) <= 2) {
+            return;
+          }
+
+          root.style.width = docW + 'px';
+          var afterRect = root.getBoundingClientRect();
+          if (Math.abs(afterRect.left) > 0.5) {
+            root.style.marginLeft = (-afterRect.left) + 'px';
+            root.style.marginRight = '0px';
+          }
+        }
+
+        syncFullWidth();
+
+        var resizeRaf = null;
+        function scheduleSync() {
+          if (resizeRaf) return;
+          resizeRaf = window.requestAnimationFrame(function() {
+            resizeRaf = null;
+            syncFullWidth();
+          });
+        }
+
+        window.addEventListener('resize', scheduleSync);
+        if (document.readyState !== 'complete') {
+          window.addEventListener('load', syncFullWidth, { once: true });
+        }
+
+        var ro = null;
+        if (typeof ResizeObserver !== 'undefined' && root.parentElement) {
+          ro = new ResizeObserver(scheduleSync);
+          ro.observe(root.parentElement);
+        }
+
+        var triggerMode = root.dataset.trigger || 'hover';
+        var items = Array.prototype.slice.call(root.querySelectorAll('[data-mc-item]'));
+        var closeTimer = null;
+
+        function positionPanel(item, panel) {
+          if (!item.classList.contains('mc-item-rel')) return;
+          panel.classList.remove('mc-panel-flip');
+          var docW = document.documentElement.clientWidth;
+          var rect = panel.getBoundingClientRect();
+          if (rect.right > docW - 8) {
+            panel.classList.add('mc-panel-flip');
+          }
+        }
+
+        function closeAll(exceptItem) {
+          items.forEach(function(item) {
+            if (item === exceptItem) return;
+            var btn = item.querySelector('[data-mc-trigger]');
+            var panel = item.querySelector('[data-mc-panel]');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+            if (panel) panel.hidden = true;
+          });
+        }
+
+        function openItem(item) {
+          if (closeTimer) {
+            clearTimeout(closeTimer);
+            closeTimer = null;
+          }
+          closeAll(item);
+          var btn = item.querySelector('[data-mc-trigger]');
+          var panel = item.querySelector('[data-mc-panel]');
+          if (btn) btn.setAttribute('aria-expanded', 'true');
+          if (panel) {
+            panel.hidden = false;
+            positionPanel(item, panel);
+          }
+        }
+
+        items.forEach(function(item) {
+          var btn = item.querySelector('[data-mc-trigger]');
+          var panel = item.querySelector('[data-mc-panel]');
+          if (!btn || !panel) return;
+
+          btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            var expanded = btn.getAttribute('aria-expanded') === 'true';
+            if (expanded) {
+              closeAll(null);
+            } else {
+              openItem(item);
+            }
+          });
+
+          if (triggerMode === 'hover') {
+            item.addEventListener('mouseenter', function() {
+              openItem(item);
+            });
+            item.addEventListener('mouseleave', function() {
+              closeTimer = setTimeout(function() {
+                closeAll(null);
+              }, 140);
+            });
+          }
+
+          if (panel.querySelector('[data-mc-has-status="1"]')) {
+            openItem(item);
+          }
+        });
+
+        root.querySelectorAll('[data-mc-tabbed]').forEach(function(tabWrap) {
+          var btns = Array.prototype.slice.call(tabWrap.querySelectorAll('[data-mc-tab]'));
+          var panes = Array.prototype.slice.call(tabWrap.querySelectorAll('[data-mc-pane]'));
+
+          function activate(index) {
+            btns.forEach(function(b) {
+              b.setAttribute('aria-selected', b.dataset.mcTab === index ? 'true' : 'false');
+            });
+            panes.forEach(function(p) {
+              p.hidden = p.dataset.mcPane !== index;
+            });
+          }
+
+          btns.forEach(function(btn) {
+            btn.addEventListener('click', function() { activate(btn.dataset.mcTab); });
+            if (triggerMode === 'hover') {
+              btn.addEventListener('mouseenter', function() { activate(btn.dataset.mcTab); });
+            }
+          });
+        });
+
+        root.querySelectorAll('[data-mc-tree-btn]').forEach(function(btn) {
+          btn.addEventListener('click', function() {
+            var list = btn.nextElementSibling;
+            var sign = btn.querySelector('[data-mc-tree-sign]');
+            var open = btn.getAttribute('aria-expanded') === 'true';
+            btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+            if (list) list.hidden = open;
+            if (sign) sign.textContent = open ? '+' : '−';
+          });
+        });
+
+        function onDocClick(e) {
+          if (!root.contains(e.target)) closeAll(null);
+        }
+        document.addEventListener('click', onDocClick);
+
+        var drawerRoot = root.querySelector('[data-mc-drawer-root]');
+        var openBtn = root.querySelector('[data-mc-open-drawer]');
+        var closeBtn = root.querySelector('.mc-drawer-close');
+
+        function setDrawer(open) {
+          if (!drawerRoot) return;
+          drawerRoot.hidden = !open;
+          lockScroll(open);
+          if (openBtn) openBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+          if (open && closeBtn) closeBtn.focus();
+        }
+
+        if (openBtn) openBtn.addEventListener('click', function() { setDrawer(true); });
+        root.querySelectorAll('[data-mc-close-drawer]').forEach(function(el) {
+          el.addEventListener('click', function() {
+            setDrawer(false);
+            if (openBtn) openBtn.focus();
+          });
+        });
+
+        root.querySelectorAll('[data-mc-mob-toggle]').forEach(function(btn) {
+          btn.addEventListener('click', function() {
+            var sub = btn.nextElementSibling;
+            var sign = btn.querySelector('[data-mc-mob-sign]');
+            var open = btn.getAttribute('aria-expanded') === 'true';
+            btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+            if (sub) sub.hidden = open;
+            if (sign) sign.textContent = open ? '+' : '−';
+          });
+        });
+
+        // Auto-expand mobile drawer & item if mobile contact form returned status
+        var mobStatus = root.querySelector('[data-mc-mob-status="1"]');
+        if (mobStatus && window.innerWidth <= {{ mob_bp }}) {
+          var mobItem = mobStatus.closest('[data-mc-mob-item]');
+          if (mobItem) {
+            var mt = mobItem.querySelector('[data-mc-mob-toggle]');
+            var ms = mobItem.querySelector('[data-mc-mob-sub]');
+            var sg = mobItem.querySelector('[data-mc-mob-sign]');
+            if (mt) mt.setAttribute('aria-expanded', 'true');
+            if (ms) ms.hidden = false;
+            if (sg) sg.textContent = '−';
+          }
+          setDrawer(true);
+        }
+
+        function onKeyDown(e) {
+          if (e.key === 'Escape') {
+            var activeBtn = root.querySelector('[data-mc-trigger][aria-expanded="true"]');
+            closeAll(null);
+            if (activeBtn) activeBtn.focus();
+            if (drawerRoot && !drawerRoot.hidden) {
+              setDrawer(false);
+              if (openBtn) openBtn.focus();
+            }
+          }
+        }
+        document.addEventListener('keydown', onKeyDown);
+
+        root._mcCleanup = function() {
+          window.removeEventListener('resize', scheduleSync);
+          document.removeEventListener('click', onDocClick);
+          document.removeEventListener('keydown', onKeyDown);
+          if (ro) ro.disconnect();
+          if (closeTimer) clearTimeout(closeTimer);
+          lockScroll(false);
+          delete root.dataset.mcInit;
+        };
+      }
+
+      var blockEl = document.getElementById('mc-root-{{ block.id }}');
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function() { initMegaCraft(blockEl); });
+      } else {
+        initMegaCraft(blockEl);
+      }
+
+      document.addEventListener('shopify:section:load', function(e) {
+        var found = e.target && e.target.querySelector('#mc-root-{{ block.id }}');
+        if (found) initMegaCraft(found);
+      });
+      document.addEventListener('shopify:section:unload', function(e) {
+        var found = e.target && e.target.querySelector('#mc-root-{{ block.id }}');
+        if (found && typeof found._mcCleanup === 'function') found._mcCleanup();
+      });
+    })();
+  </script>
+{% endif %}
+
+{% schema %}
+{
+  "name": "MegaCraft Menu",
+  "target": "section",
+  "settings": [
+    {
+      "type": "select",
+      "id": "menu_slot",
+      "label": "Menu Slot",
+      "default": "auto",
+      "options": [
+        { "value": "auto", "label": "Auto (match market / locale)" },
+        { "value": "1", "label": "Slot 1" },
+        { "value": "2", "label": "Slot 2" },
+        { "value": "3", "label": "Slot 3" },
+        { "value": "4", "label": "Slot 4" },
+        { "value": "5", "label": "Slot 5" }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "mobile_button_label",
+      "label": "Mobile menu button label",
+      "default": "Menu"
+    },
+    {
+      "type": "paragraph",
+      "content": "Design menus, drag-and-drop items, and market rules inside the MegaCraft Menu app."
+    }
+  ]
+}
+{% endschema %}
